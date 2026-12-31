@@ -1,0 +1,11 @@
+{
+  "name": "lixi-local",
+  "compatibility_date": "2026-06-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lixi-local",
+      "database_id": "lixi-local",
+    },
+  ],
+}

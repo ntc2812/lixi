@@ -1,118 +1,300 @@
 "use client";
 
-import { AnimatedIcon } from "@/components/common/AnimatedIcon";
-import { MorphingText } from "@/components/ui/morphing-text";
-import { formatCurrency } from "@/lib/price.helper";
-import { FormEvent, useCallback, useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { SparklesText } from "@/components/ui/sparkles-text";
-import { ShinyButton } from "@/components/ui/shiny-button";
-import { useRouter } from "next/navigation";
-import { HASH_PRICE, ListIconTet } from "@/constants";
-import { ConfigProvider, Slider as SliderAntd } from 'antd';
+import { Suspense, useEffect, useState, useRef } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  CircleHelp,
+  Share2,
+  Ticket,
+  LoaderCircle,
+  Gift,
+  Send,
+  HandCoins,
+  ScanLine,
+  MailOpen,
+} from "lucide-react";
+import { Header } from "@/components/common/Header";
+import { EnvelopeStage } from "@/components/common/EnvelopeStage";
+import AddBankAccount from "@/components/common/AddBankAccount";
+import { ShareRoom } from "@/components/common/ShareRoom";
+import { JoinRoom } from "@/components/common/JoinRoom";
+import { Prize } from "@/components/common/Prize";
+import { Sheet } from "@/components/ui/dialog";
+import { useRoom } from "@/hooks/use-room";
+import { KEY_SETTING, SEPARATE_SETTINGS, type Claim } from "@/constants/settings.constant";
+import { getItem, setItem, removeItem } from "@/lib/localStorage.helper";
+import { type Account, readAccount, banks } from "@/lib/recipient";
+import { claimRoom, errorText, RoomError } from "@/lib/rooms";
 
-const texts = [
-    "Chúc mừng năm mới!",
-    "An khang thịnh vượng!",
-    "Vạn sự như ý!",
-    "Sức khỏe dồi dào!",
-    "Phát tài phát lộc!",
-    "Hạnh phúc tràn đầy!",
-    "Công danh thuận lợi!",
-    "Gia đình ấm êm!",
-    "Năm mới vui vẻ!",
-];
+type Modal = "bank" | "help" | "share" | "prize" | "join" | null;
+const LAST_CLAIM = "lixi:last-claim";
 
-export default function Home() {
-    const [icons, setIcons] = useState<React.ReactElement[]>([]);
-    const [amountRange, setAmountRange] = useState([10000, 50000]);
-    const { push } = useRouter();
+function Game({ id }: { id: string }) {
+  const { room, notice, notFound, full, sync, retry } = useRoom(id);
+  const [modal, setModal] = useState<Modal>(null);
+  const [selected, select] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [claim, setClaim] = useState<Claim | null>(null);
+  const [error, setError] = useState("");
+  const [claimedHere, setClaimedHere] = useState(false);
+  const inProgress = useRef(false);
+  const hasPrize = !!claim || claimedHere;
+  const loading = !!id && !room && !notFound;
+  useEffect(() => {
+    const saved = readAccount(getItem(KEY_SETTING));
+    Promise.resolve().then(() => {
+      setAccount(saved);
+      if (saved && id) setClaimedHere(getItem(LAST_CLAIM) === id);
+    });
+  }, [id]);
 
-    useEffect(() => {
-        const newIcons = Array.from({ length: 25 }, (_, i) => {
-            const RandomIcon =
-                ListIconTet[Math.floor(Math.random() * ListIconTet.length)];
-            const size = Math.floor(Math.random() * (56 - 38 + 1)) + 38;
-            return (
-                <AnimatedIcon key={i}>
-                    <RandomIcon width={size} height={size} />
-                </AnimatedIcon>
-            );
-        });
-        setIcons(newIcons);
-    }, []);
-
-    const handleRandom = useCallback((e: FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        const from =
-            HASH_PRICE[(amountRange[0] / 1000) as keyof typeof HASH_PRICE];
-
-        const to =
-            HASH_PRICE[(amountRange[1] / 1000) as keyof typeof HASH_PRICE];
-        if (from && to) {
-            fetch('/api/room', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ amount: [amountRange[0] / 1000, amountRange[1] / 1000] })
-            }).then((res) => res.json()).then((data) => {
-                push(`/${data.id}`, undefined);
-            });
-            // 
-        }
-    }, [amountRange, push]);
-
-    return (
-        <>
-            <div className="absolute top-0 left-0 right-0 bottom-0 z-[10]">
-                {icons}
+  function close() {
+    setError("");
+    setModal(null);
+  }
+  function forget() {
+    setAccount(null);
+    setClaim(null);
+    setClaimedHere(false);
+    setError("");
+    removeItem(KEY_SETTING);
+    removeItem(LAST_CLAIM);
+  }
+  function showBank() {
+    if (!busy) {
+      setError("");
+      setModal("bank");
+    }
+  }
+  async function submit(a: Account) {
+    if (inProgress.current) return;
+    const setting = a.code + SEPARATE_SETTINGS + a.number;
+    if (!room) {
+      if (!setItem(KEY_SETTING, setting)) {
+        setError("Trình duyệt chặn lưu tài khoản. Bạn vẫn có thể nhập khi vào phòng.");
+        return;
+      }
+      if (account?.number !== a.number) removeItem(LAST_CLAIM);
+      setAccount(a);
+      close();
+      return;
+    }
+    inProgress.current = true;
+    setError("");
+    setBusy(true);
+    try {
+      const result = await claimRoom(room.id, a.number);
+      sync(result);
+      setItem(KEY_SETTING, setting);
+      setItem(LAST_CLAIM, room.id);
+      setClaim(result);
+      setAccount(a);
+      setClaimedHere(true);
+      setModal(null);
+      if (!result.replay && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        setOpening(true);
+        await new Promise((resolve) => setTimeout(resolve, 680));
+        setOpening(false);
+      }
+      setModal("prize");
+    } catch (e) {
+      if (e instanceof RoomError && e.status === 409) {
+        sync({ ...room, remaining: 0 });
+        setError(
+          full
+            ? "Số này chưa giữ lượt. Hãy kiểm tra lại số tài khoản đã dùng."
+            : "Lượt cuối vừa có người nhận.",
+        );
+      } else setError(errorText(e));
+      setModal("bank");
+    } finally {
+      inProgress.current = false;
+      setBusy(false);
+    }
+  }
+  function open(index: number) {
+    if (busy || loading) return;
+    select(index);
+    if (!room) {
+      setModal("join");
+      return;
+    }
+    if (!account || !hasPrize) return showBank();
+    void submit(account);
+  }
+  const recipient =
+    account &&
+    banks.find((bank) => bank.code === account.code)?.shortName +
+      " · ••• " +
+      account.number.slice(-4);
+  const message = notFound
+    ? "Không tìm thấy phòng. Hãy nhập lại mã."
+    : !id
+      ? "Nhập mã từ người tặng để đón lộc đầu năm"
+      : hasPrize
+        ? "Bạn đã nhận lộc trong phòng này"
+        : full
+          ? "Phòng đã hết lượt mở"
+          : "Chọn một bao lì xì để đón lộc đầu năm";
+  return (
+    <main className="shell home">
+      <Header onAccount={showBank} />
+      <section className="hero">
+        <div className="heading">
+          <h1>Lì Xì Túi Mù</h1>
+          <p aria-live="polite">{message}</p>
+          {id && !notFound && (
+            <div className="counter" role="status">
+              <Gift size={16} />
+              {room
+                ? full
+                  ? hasPrize
+                    ? "Phòng đã hết lượt"
+                    : "Chỉ xem lại được bao đã nhận"
+                  : `Còn ${room.remaining}/${room.limit} lượt mở`
+                : "Đang kiểm tra phòng…"}
             </div>
-            <MorphingText texts={texts} className="font-pacifico z-[1]" />
-            <div className="h-32"></div>
-            <motion.div
-                className="px-4 py-10 rounded-md bg-yellow-300 z-[999] w-1/3 min-w-[360px] shadow-lg flex flex-col items-center"
-                initial={{ opacity: 0, scale: 0.5 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.85 }}
-            >
-                <form onSubmit={handleRandom} className="flex flex-col items-center w-full">
-                    <SparklesText
-                        text="Lì Xì Ngay!"
-                        className="mb-6 text-[#FF4848]"
-                    />
-                    <ConfigProvider theme={{
-                        components: {
-                            Slider: {
-                                trackBg: '#FF4848',
-                                trackHoverBg: '#FF4848',
-                                railSize: 6,
-                                handleColor: '#EB5A3C',
-                                handleActiveColor: '#8E1616',
+          )}
+        </div>
+        <EnvelopeStage
+          selected={selected}
+          open={open}
+          opening={opening}
+          disabled={busy || loading}
+          paused={!!modal}
+        />
+        <div className="actions">
+          <button className="gold-button" disabled={busy || loading} onClick={() => open(selected)}>
+            {busy || loading ? (
+              <LoaderCircle className="spin" size={22} />
+            ) : room ? (
+              <MailOpen size={22} />
+            ) : (
+              <Ticket size={22} />
+            )}
+            {busy
+              ? "Đang mở…"
+              : loading
+                ? "Đang tải…"
+                : !room
+                  ? "Nhập mã phòng"
+                  : hasPrize || full
+                    ? "Xem lại lì xì"
+                    : "Mở lì xì"}
+          </button>
+          {notice && !notFound && (
+            <button className="connection" onClick={retry}>
+              {notice} Thử lại
+            </button>
+          )}
+          <div className="links">
+            <button onClick={() => setModal("help")} disabled={busy}>
+              <CircleHelp />
+              Cách chơi
+            </button>
+            {room && (
+              <button disabled={busy} onClick={() => setModal("share")}>
+                <Share2 />
+                Chia sẻ
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+      {modal === "join" && (
+        <Sheet
+          title="Vào phòng lì xì"
+          description="Dùng mã hoặc liên kết bạn nhận được từ người tặng."
+          onClose={close}
+        >
+          <JoinRoom />
+        </Sheet>
+      )}
+      {modal === "bank" && (
+        <Sheet
+          title={full ? "Xem lại lì xì" : "Tài khoản nhận lì xì"}
+          description={
+            !room
+              ? "Lưu trước tài khoản trên máy này để vào phòng nhanh hơn."
+              : full
+                ? "Nhập tài khoản đã giữ lượt để xem quà."
+                : recipient
+                  ? `Đã lưu ${recipient}. Kiểm tra trước khi giữ lượt.`
+                  : "Ai gửi trước sẽ giữ lượt trước. Mỗi số tài khoản được nhận một lần."
+          }
+          busy={busy}
+          onClose={close}
+        >
+          <AddBankAccount
+            account={account}
+            full={full}
+            inRoom={!!room}
+            submit={submit}
+            forget={forget}
+            busy={busy}
+            error={error}
+          />
+        </Sheet>
+      )}
+      {modal === "help" && (
+        <Sheet
+          title="Cách chơi"
+          description="Mỗi số tài khoản nhận một bao trong phòng."
+          onClose={close}
+        >
+          <ul className="instructions">
+            <li>
+              <Send />
+              <span>
+                <b>Vào phòng</b>Mở liên kết từ người tặng hoặc nhập mã phòng gồm 8 ký tự.
+              </span>
+            </li>
+            <li>
+              <HandCoins />
+              <span>
+                <b>Giữ lượt</b>Chọn bao, kiểm tra ngân hàng và gửi số tài khoản. Ai gửi trước nhận
+                trước.
+              </span>
+            </li>
+            <li>
+              <ScanLine />
+              <span>
+                <b>Cào và nhận lộc</b>Cào thẻ xem số tiền, rồi đưa mã VietQR cho người tặng quét và
+                xác nhận chuyển khoản.
+              </span>
+            </li>
+          </ul>
+          <button className="red-button" onClick={close}>
+            Đã hiểu
+          </button>
+        </Sheet>
+      )}
+      {modal === "share" && room && (
+        <Sheet
+          title="Chia sẻ phòng"
+          description={full ? "Phòng này đã hết lượt mở." : `Phòng còn ${room.remaining} lượt mở.`}
+          onClose={close}
+        >
+          <ShareRoom id={room.id} />
+        </Sheet>
+      )}
+      {modal === "prize" && claim && account && (
+        <Prize claim={claim} account={account} onClose={close} />
+      )}
+    </main>
+  );
+}
 
-                            },
-                        },
-                        token: {
-                            colorPrimaryBorderHover: '#FF4848',
-                        },
-                    }}>
-                        <SliderAntd range min={10000} max={50000} step={5000} value={amountRange} disabled className="w-full" />
-                    </ConfigProvider>
-                    <div className="flex justify-between text-black my-4 w-full font-pacifico text-2xl">
-                        <span>{formatCurrency(amountRange[0])} </span>
-                        <span>{formatCurrency(amountRange[1])}</span>
-                    </div>
-                    <ShinyButton type="submit" className="mt-2 font-mono ">
-                        vào ngay
-                    </ShinyButton>
-                    <div
-                        className="cf-turnstile mt-2"
-                        data-sitekey="0x4AAAAAAA6VRM7hf-jlCBVw"
-                        data-callback="javascriptCallback"
-                        data-theme="light"
-                    ></div>
-                </form>
-            </motion.div>
-        </>
-    );
+function RoomPage() {
+  const id = useSearchParams().get("room") ?? "";
+  return <Game key={id} id={id} />;
+}
+export default function Home() {
+  return (
+    <Suspense fallback={<Game id="" />}>
+      <RoomPage />
+    </Suspense>
+  );
 }

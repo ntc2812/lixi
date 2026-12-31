@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lì Xì Túi Mù · Xuân Đinh Mùi 2027
 
-## Getting Started
+## Dùng thử trên máy
 
-First, run the development server:
+Dự án dùng Node.js 24. Chạy trong thư mục dự án.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```powershell
+npm ci
+npm run build
+npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- Mở [trang quản trị](http://127.0.0.1:3000/chungtrongsae/) trên máy đang chạy ứng dụng.
+- Lần đầu, ứng dụng tạo khóa ngẫu nhiên trong tệp `.dev.vars`. Sao chép phần sau dấu `=` của dòng `ROOM_ADMIN_KEY` để đăng nhập. Chỉ dùng khóa này cho môi trường cục bộ.
+- Chọn tiền tối thiểu, tối đa và số lượt. Nhấn **Tạo phòng** rồi lưu liên kết hoặc mã 8 ký tự. Phòng mới không thay đổi các phòng đã tạo. Đăng xuất sau khi dùng máy chung.
+- Người nhận mở liên kết hoặc vào [trang chủ](http://127.0.0.1:3000/) và nhập mã. Địa chỉ 127.0.0.1 chỉ sử dụng được trên chính máy chạy ứng dụng. Để gửi bạn bè qua Internet, triển khai lên Cloudflare.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Đưa lên Cloudflare Pages
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Ứng dụng dùng [Pages Functions](https://developers.cloudflare.com/pages/functions/get-started/) và [D1](https://developers.cloudflare.com/pages/functions/bindings/) cùng tên miền để kiểm soát quyền tạo phòng và lượt nhận. GitHub Pages thuần tĩnh sẽ thiếu hai chức năng này.
 
-## Learn More
+1. Tạo một D1 database trong tài khoản Cloudflare của bạn. Trong Console của D1, chạy nội dung tệp `migrations/0001_rooms.sql`. Có thể chạy lại, các lệnh đều dùng `IF NOT EXISTS`.
+2. Tạo dự án Pages từ kho Git chứa bản sửa. Đặt thư mục gốc là gốc dự án, build command `npm run build`, thư mục kết quả `out`, biến `NODE_VERSION` là `24`. Thư mục `functions/` nằm cùng cấp với `package.json`. Cần triển khai từ Git hoặc Wrangler để đóng gói cả Functions.
+3. Trong **Settings → Bindings**, gắn D1 database ở bước 1 với tên `DB`. Trong **Variables and Secrets**, tạo secret `ROOM_ADMIN_KEY` ngẫu nhiên riêng cho production, từ 24 đến 256 ký tự. Dùng trình quản lý mật khẩu để tạo và lưu khóa. Không để khóa trong Git, đường dẫn, mã trình duyệt hoặc biến `NEXT_PUBLIC_*`.
+4. Chọn ngày tương thích từ 2026-06-01, triển khai lại sau khi đổi binding hoặc secret. Nếu dùng preview, cấu hình D1 và khóa riêng cho preview.
+5. Mở `https://<tên-miền>/chungtrongsae/` và đăng nhập bằng khóa production. Tạo một phòng thử có 1 lượt. Mở liên kết ở hai trình duyệt, nhập hai số tài khoản khác nhau để kiểm tra giới hạn. Sau đó thử lại tài khoản đã nhận.
 
-To learn more about Next.js, take a look at the following resources:
+Không có khóa mặc định công khai. Thiếu khóa hoặc khóa quá ngắn sẽ khóa quyền tạo phòng. Phiên quản trị dùng cookie HttpOnly trong 8 giờ. Đổi secret và triển khai lại để thu hồi các phiên cũ.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Quy tắc nhận lì xì
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Khoảng tiền từ 10.000 đến 500.000 đ theo bước 1.000 đ. Đặt hai đầu bằng nhau để lì xì số tiền cố định. Mặc định 10.000–50.000 đ, 10 lượt, hỗ trợ tối đa 10.000 lượt mỗi phòng.
+- Máy chủ giữ lượt khi nhận yêu cầu xác nhận tài khoản trong phòng. Việc lưu sẵn thông tin ở trang chủ hoặc vào xem phòng chưa giữ lượt. Cào thẻ chỉ hiển thị kết quả.
+- D1 kiểm tra trần và ghi nhận trong [cùng một giao dịch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch). Ràng buộc duy nhất theo phòng và số tài khoản. Cùng số tài khoản, kể cả đổi ngân hàng, sẽ xem lại đúng số tiền đã nhận. Khách khác thấy thông báo hết lượt sau tối đa một chu kỳ cập nhật khoảng 4 giây khi có mạng. Máy chủ từ chối ngay nếu hết lượt.
+- Máy chủ kiểm tra định dạng số tài khoản, không xác minh chủ sở hữu. Một người dùng nhiều số tài khoản khác nhau có thể nhận nhiều suất. Chỉ chia sẻ mã phòng với những người được mời.
+- Trình duyệt lưu tài khoản trên máy. Có thể xóa trong **Tài khoản**. Máy chủ nhận số tài khoản qua cùng tên miền và chỉ lưu giá trị băm theo phòng cùng số tiền trong D1. Người có mã phòng và biết số tài khoản có thể xem lại kết quả của số đó.
+- Khi hiển thị QR, trình duyệt gửi BIN, số tài khoản, số tiền và lời chúc tới [VietQR Quick Link](https://www.vietqr.io/qr-dong) theo mẫu `qr_only.svg`. Người tặng kiểm tra người nhận và xác nhận chuyển tiền trong ứng dụng ngân hàng. Website không tự chuyển tiền hoặc kiểm tra giao dịch.
+- Danh sách [ngân hàng VietQR](https://www.vietqr.io/api-bank) được đóng gói trong `constants/banks.json`. Cập nhật tệp khi có thay đổi mã ngân hàng. Phông chữ, hình nền, ảnh bao và Three.js được phục vụ từ chính website. Không có nhạc nền.
+- Các phòng thử cũ trong RAM không có dữ liệu để chuyển sang D1. Tạo phòng mới và dùng liên kết mới.
 
-## Deploy on Vercel
+## Phát triển và kiểm thử
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Chạy `npm run dev` để dùng Next.js trên cổng 3000 và Pages Functions cục bộ trên 8788. Chạy bộ kiểm thử ở cửa sổ khác.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```powershell
+npm run lint
+npm test
+npm run test:rooms
+```
+
+Khi kiểm thử bản build với `npm start`, chạy `$env:TEST_PORT='3000'` trước `npm run test:rooms`. Kiểm thử tích hợp tạo phòng trong D1 cục bộ và kiểm tra đăng nhập, giới hạn đồng thời, gửi trùng, số tiền cố định và tách dữ liệu từng phòng.
+
+Các hàm xử lý yêu cầu của ứng dụng nằm trong `functions/api/`. Không đưa `.dev.vars` hoặc `.wrangler/` lên máy chủ.

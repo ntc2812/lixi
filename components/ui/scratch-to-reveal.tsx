@@ -1,169 +1,106 @@
-import { cn } from "@/lib/utils";
-import { motion, useAnimation } from "motion/react";
-import React, { useEffect, useRef, useState } from "react";
+"use client";
 
-interface ScratchToRevealProps {
-  children: React.ReactNode;
-  width: number;
-  height: number;
-  minScratchPercentage?: number;
-  className?: string;
-  onComplete?: () => void;
-  gradientColors?: [string, string, string];
-}
+import { useEffect, useRef, type PointerEvent } from "react";
+import { Hand } from "lucide-react";
 
-export const ScratchToReveal: React.FC<ScratchToRevealProps> = ({
-  width,
-  height,
-  minScratchPercentage = 50,
+export function ScratchToReveal({
   onComplete,
   children,
-  className,
-  gradientColors = ["#A97CF8", "#F38CB8", "#FDCC92"],
-}) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [isScratching, setIsScratching] = useState(false);
-  const [isComplete, setIsComplete] = useState(false);
-
-  const controls = useAnimation();
-
+}: {
+  onComplete: () => void;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const last = useRef<{ x: number; y: number; id: number } | null>(null);
+  const checked = useRef(0);
+  const sample = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (canvas && ctx) {
-      ctx.fillStyle = "#ccc";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      const gradient = ctx.createLinearGradient(
-        0,
-        0,
-        canvas.width,
-        canvas.height,
-      );
-      gradient.addColorStop(0, gradientColors[0]);
-      gradient.addColorStop(0.5, gradientColors[1]);
-      gradient.addColorStop(1, gradientColors[2]);
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-    }
-  }, [gradientColors]);
-
-  useEffect(() => {
-    const handleDocumentMouseMove = (event: MouseEvent) => {
-      if (!isScratching) return;
-      scratch(event.clientX, event.clientY);
-    };
-
-    const handleDocumentTouchMove = (event: TouchEvent) => {
-      if (!isScratching) return;
-      const touch = event.touches[0];
-      scratch(touch.clientX, touch.clientY);
-    };
-
-    const handleDocumentMouseUp = () => {
-      setIsScratching(false);
-      checkCompletion();
-    };
-
-    const handleDocumentTouchEnd = () => {
-      setIsScratching(false);
-      checkCompletion();
-    };
-
-    document.addEventListener("mousedown", handleDocumentMouseMove);
-    document.addEventListener("mousemove", handleDocumentMouseMove);
-    document.addEventListener("touchstart", handleDocumentTouchMove);
-    document.addEventListener("touchmove", handleDocumentTouchMove);
-    document.addEventListener("mouseup", handleDocumentMouseUp);
-    document.addEventListener("touchend", handleDocumentTouchEnd);
-    document.addEventListener("touchcancel", handleDocumentTouchEnd);
-
-    return () => {
-      document.removeEventListener("mousedown", handleDocumentMouseMove);
-      document.removeEventListener("mousemove", handleDocumentMouseMove);
-      document.removeEventListener("touchstart", handleDocumentTouchMove);
-      document.removeEventListener("touchmove", handleDocumentTouchMove);
-      document.removeEventListener("mouseup", handleDocumentMouseUp);
-      document.removeEventListener("touchend", handleDocumentTouchEnd);
-      document.removeEventListener("touchcancel", handleDocumentTouchEnd);
-    };
-  }, [isScratching]);
-
-  const handleMouseDown = () => setIsScratching(true);
-
-  const handleTouchStart = () => setIsScratching(true);
-
-  const scratch = (clientX: number, clientY: number) => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (canvas && ctx) {
-      const rect = canvas.getBoundingClientRect();
-      const x = clientX - rect.left + 16;
-      const y = clientY - rect.top + 16;
-      ctx.globalCompositeOperation = "destination-out";
-      ctx.beginPath();
-      ctx.arc(x, y, 30, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  };
-
-  const startAnimation = async () => {
-    await controls.start({
-      scale: [1, 1.5, 1],
-      rotate: [0, 10, -10, 10, -10, 0],
-      transition: { duration: 0.5 },
-    });
-
-    // Call onComplete after animation finishes
-    if (onComplete) {
-      onComplete();
-    }
-  };
-
-  const checkCompletion = () => {
-    if (isComplete) return;
-
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (canvas && ctx) {
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const pixels = imageData.data;
-      const totalPixels = pixels.length / 4;
-      let clearPixels = 0;
-
-      for (let i = 3; i < pixels.length; i += 4) {
-        if (pixels[i] === 0) clearPixels++;
-      }
-
-      const percentage = (clearPixels / totalPixels) * 100;
-
-      if (percentage >= minScratchPercentage) {
-        setIsComplete(true);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        startAnimation();
+    const c = ref.current;
+    const ctx = c?.getContext("2d", { willReadFrequently: true });
+    if (!c || !ctx) return;
+    const gold = ctx.createLinearGradient(0, 0, c.width, c.height);
+    ["#e69b2f", "#ffe598", "#fff2ba", "#f0b23f", "#feda74"].forEach((v, i) =>
+      gold.addColorStop(i / 4, v),
+    );
+    ctx.fillStyle = gold;
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.strokeStyle = "rgba(143,67,0,.13)";
+    ctx.lineWidth = 1.5;
+    for (let y = 0; y < c.height + 24; y += 20) {
+      for (let x = y % 40 ? 0 : -20; x < c.width + 20; x += 40) {
+        ctx.beginPath();
+        ctx.arc(x, y, 20, Math.PI, Math.PI * 2);
+        ctx.stroke();
       }
     }
-  };
-
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.lineWidth = 87;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "black";
+  }, []);
+  function check(c: HTMLCanvasElement) {
+    if (!sample.current) {
+      sample.current = document.createElement("canvas");
+      sample.current.width = 60;
+      sample.current.height = 26;
+    }
+    const ctx = sample.current.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.clearRect(0, 0, 60, 26);
+    ctx.drawImage(c, 0, 0, 60, 26);
+    const pixels = ctx.getImageData(0, 0, 60, 26).data;
+    let empty = 0;
+    for (let i = 3; i < pixels.length; i += 4) if (pixels[i] < 128) empty++;
+    if (empty > 60 * 26 * 0.42) onComplete();
+  }
+  function draw(e: PointerEvent<HTMLCanvasElement>) {
+    const c = e.currentTarget;
+    const ctx = c.getContext("2d");
+    const prev = last.current;
+    if (!ctx || (prev && prev.id !== e.pointerId)) return;
+    const r = c.getBoundingClientRect();
+    const x = ((e.clientX - r.left) * c.width) / r.width;
+    const y = ((e.clientY - r.top) * c.height) / r.height;
+    ctx.beginPath();
+    ctx.moveTo(prev?.x ?? x, prev?.y ?? y);
+    ctx.lineTo(x, y + 0.01);
+    ctx.stroke();
+    last.current = { x, y, id: e.pointerId };
+    if (e.timeStamp - checked.current > 100) {
+      checked.current = e.timeStamp;
+      check(c);
+    }
+  }
   return (
-    <motion.div
-      className={cn("relative select-none", className)}
-      style={{
-        width,
-        height,
-        cursor:
-          "url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMCAwIDMyIDMyIj4KICA8Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSIxNSIgc3R5bGU9ImZpbGw6I2ZmZjtzdHJva2U6IzAwMDtzdHJva2Utd2lkdGg6MXB4OyIgLz4KPC9zdmc+'), auto",
-      }}
-      animate={controls}
-    >
-      <canvas
-        ref={canvasRef}
-        width={width}
-        height={height}
-        className="absolute left-0 top-0 z-[9999]"
-        onMouseDown={handleMouseDown}
-        onTouchStart={handleTouchStart}
-      ></canvas>
-      {children}
-    </motion.div>
+    <>
+      <div className="scratch" aria-hidden>
+        {children}
+        <canvas
+          width="600"
+          height="260"
+          ref={ref}
+          onPointerDown={(e) => {
+            if (!e.isPrimary) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            e.currentTarget.parentElement?.classList.add("scratching");
+            draw(e);
+          }}
+          onPointerMove={(e) => {
+            if (last.current) draw(e);
+          }}
+          onLostPointerCapture={(e) => {
+            last.current = null;
+            check(e.currentTarget);
+          }}
+        />
+        <span>
+          <Hand size={27} />
+          Cào tại đây
+        </span>
+      </div>
+      <button className="text-action" onClick={onComplete}>
+        Mở ngay, bỏ qua bước cào
+      </button>
+    </>
   );
-};
+}

@@ -1,0 +1,392 @@
+[
+  {
+    "bin": "970425",
+    "code": "ABB",
+    "shortName": "ABBANK"
+  },
+  {
+    "bin": "970416",
+    "code": "ACB",
+    "shortName": "ACB"
+  },
+  {
+    "bin": "970405",
+    "code": "VBA",
+    "shortName": "Agribank"
+  },
+  {
+    "bin": "970409",
+    "code": "BAB",
+    "shortName": "BacABank"
+  },
+  {
+    "bin": "971022",
+    "code": "BAOKIM",
+    "shortName": "BaoKim"
+  },
+  {
+    "bin": "970438",
+    "code": "BVB",
+    "shortName": "BaoVietBank"
+  },
+  {
+    "bin": "555666",
+    "code": "BIDC",
+    "shortName": "BIDC"
+  },
+  {
+    "bin": "970418",
+    "code": "BIDV",
+    "shortName": "BIDV"
+  },
+  {
+    "bin": "963666",
+    "code": "BNP HCM",
+    "shortName": "BNP HCM"
+  },
+  {
+    "bin": "963668",
+    "code": "BNP HN",
+    "shortName": "BNP HN"
+  },
+  {
+    "bin": "963688",
+    "code": "BOCHK",
+    "shortName": "BOCHK"
+  },
+  {
+    "bin": "970465",
+    "code": "BSP",
+    "shortName": "BSP"
+  },
+  {
+    "bin": "546034",
+    "code": "CAKE",
+    "shortName": "CAKE"
+  },
+  {
+    "bin": "970444",
+    "code": "CBB",
+    "shortName": "CBBank"
+  },
+  {
+    "bin": "422589",
+    "code": "CIMB",
+    "shortName": "CIMB"
+  },
+  {
+    "bin": "533948",
+    "code": "CITIBANK",
+    "shortName": "Citibank"
+  },
+  {
+    "bin": "970446",
+    "code": "COOPBANK",
+    "shortName": "COOPBANK"
+  },
+  {
+    "bin": "168999",
+    "code": "CUBHCM",
+    "shortName": "CUBHCM"
+  },
+  {
+    "bin": "796500",
+    "code": "DBS",
+    "shortName": "DBSBank"
+  },
+  {
+    "bin": "963686",
+    "code": "ESUN",
+    "shortName": "ESUN"
+  },
+  {
+    "bin": "970431",
+    "code": "EIB",
+    "shortName": "Eximbank"
+  },
+  {
+    "bin": "970408",
+    "code": "GPB",
+    "shortName": "GPBank"
+  },
+  {
+    "bin": "970437",
+    "code": "HDB",
+    "shortName": "HDBank"
+  },
+  {
+    "bin": "970442",
+    "code": "HLBVN",
+    "shortName": "HongLeong"
+  },
+  {
+    "bin": "458761",
+    "code": "HSBC",
+    "shortName": "HSBC"
+  },
+  {
+    "bin": "970456",
+    "code": "IBK - HCM",
+    "shortName": "IBKHCM"
+  },
+  {
+    "bin": "970455",
+    "code": "IBK - HN",
+    "shortName": "IBKHN"
+  },
+  {
+    "bin": "963669",
+    "code": "ICBC",
+    "shortName": "ICBC"
+  },
+  {
+    "bin": "970434",
+    "code": "IVB",
+    "shortName": "IndovinaBank"
+  },
+  {
+    "bin": "668888",
+    "code": "KBank",
+    "shortName": "KBank"
+  },
+  {
+    "bin": "970466",
+    "code": "KEBHANAHCM",
+    "shortName": "KEBHanaHCM"
+  },
+  {
+    "bin": "970467",
+    "code": "KEBHANAHN",
+    "shortName": "KEBHANAHN"
+  },
+  {
+    "bin": "970452",
+    "code": "KLB",
+    "shortName": "KienLongBank"
+  },
+  {
+    "bin": "970463",
+    "code": "KBHCM",
+    "shortName": "KookminHCM"
+  },
+  {
+    "bin": "970462",
+    "code": "KBHN",
+    "shortName": "KookminHN"
+  },
+  {
+    "bin": "970449",
+    "code": "LPB",
+    "shortName": "LPBank"
+  },
+  {
+    "bin": "977777",
+    "code": "MAFC",
+    "shortName": "MAFC"
+  },
+  {
+    "bin": "970422",
+    "code": "MB",
+    "shortName": "MBBank"
+  },
+  {
+    "bin": "970414",
+    "code": "MBV",
+    "shortName": "MBV"
+  },
+  {
+    "bin": "971025",
+    "code": "momo",
+    "shortName": "MoMo"
+  },
+  {
+    "bin": "970426",
+    "code": "MSB",
+    "shortName": "MSB"
+  },
+  {
+    "bin": "971032",
+    "code": "MVAS",
+    "shortName": "MVAS"
+  },
+  {
+    "bin": "970428",
+    "code": "NAB",
+    "shortName": "NamABank"
+  },
+  {
+    "bin": "970419",
+    "code": "NCB",
+    "shortName": "NCB"
+  },
+  {
+    "bin": "801011",
+    "code": "NHB HN",
+    "shortName": "Nonghyup"
+  },
+  {
+    "bin": "970448",
+    "code": "OCB",
+    "shortName": "OCB"
+  },
+  {
+    "bin": "970430",
+    "code": "PGB",
+    "shortName": "PGBank"
+  },
+  {
+    "bin": "970439",
+    "code": "PBVN",
+    "shortName": "PublicBank"
+  },
+  {
+    "bin": "970412",
+    "code": "PVCB",
+    "shortName": "PVcomBank"
+  },
+  {
+    "bin": "971133",
+    "code": "PVDB",
+    "shortName": "PVcomBank Pay"
+  },
+  {
+    "bin": "970403",
+    "code": "STB",
+    "shortName": "Sacombank"
+  },
+  {
+    "bin": "970400",
+    "code": "SGICB",
+    "shortName": "SaigonBank"
+  },
+  {
+    "bin": "970429",
+    "code": "SCB",
+    "shortName": "SCB"
+  },
+  {
+    "bin": "970440",
+    "code": "SEAB",
+    "shortName": "SeABank"
+  },
+  {
+    "bin": "970443",
+    "code": "SHB",
+    "shortName": "SHB"
+  },
+  {
+    "bin": "970424",
+    "code": "SHBVN",
+    "shortName": "ShinhanBank"
+  },
+  {
+    "bin": "970410",
+    "code": "SCVN",
+    "shortName": "StandardChartered"
+  },
+  {
+    "bin": "970407",
+    "code": "TCB",
+    "shortName": "Techcombank"
+  },
+  {
+    "bin": "963388",
+    "code": "TIMO",
+    "shortName": "Timo"
+  },
+  {
+    "bin": "963326",
+    "code": "TNEX",
+    "shortName": "TNEX"
+  },
+  {
+    "bin": "970423",
+    "code": "TPB",
+    "shortName": "TPBank"
+  },
+  {
+    "bin": "546035",
+    "code": "Ubank",
+    "shortName": "Ubank"
+  },
+  {
+    "bin": "970458",
+    "code": "UOB",
+    "shortName": "UnitedOverseas"
+  },
+  {
+    "bin": "999888",
+    "code": "VBSP",
+    "shortName": "VBSP"
+  },
+  {
+    "bin": "970441",
+    "code": "VIB",
+    "shortName": "VIB"
+  },
+  {
+    "bin": "971022",
+    "code": "VICASSO",
+    "shortName": "ViCasso"
+  },
+  {
+    "bin": "970427",
+    "code": "VAB",
+    "shortName": "VietABank"
+  },
+  {
+    "bin": "970433",
+    "code": "VIETBANK",
+    "shortName": "VietBank"
+  },
+  {
+    "bin": "970454",
+    "code": "VCCB",
+    "shortName": "VietCapitalBank"
+  },
+  {
+    "bin": "970436",
+    "code": "VCB",
+    "shortName": "Vietcombank"
+  },
+  {
+    "bin": "970415",
+    "code": "ICB",
+    "shortName": "VietinBank"
+  },
+  {
+    "bin": "971005",
+    "code": "VTLMONEY",
+    "shortName": "ViettelMoney"
+  },
+  {
+    "bin": "970406",
+    "code": "Vikki",
+    "shortName": "Vikki"
+  },
+  {
+    "bin": "971011",
+    "code": "VNPTMONEY",
+    "shortName": "VNPTMoney"
+  },
+  {
+    "bin": "970432",
+    "code": "VPB",
+    "shortName": "VPBank"
+  },
+  {
+    "bin": "970421",
+    "code": "VRB",
+    "shortName": "VRB"
+  },
+  {
+    "bin": "970457",
+    "code": "WVN",
+    "shortName": "Woori"
+  },
+  {
+    "bin": "971101",
+    "code": "ZALOPAY",
+    "shortName": "ZaloPay"
+  }
+]

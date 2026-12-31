@@ -1,141 +1,124 @@
-'use client';
+"use client";
+import { useState } from "react";
+import { Landmark, ChevronDown, LoaderCircle } from "lucide-react";
+import { banks, type Account } from "@/lib/recipient";
+import { validAccount } from "@/constants/settings.constant";
 
-import React, { useCallback, useEffect } from 'react'
-import Image from 'next/image'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '../ui/dialog'
-import { ShinyButton } from '../ui/shiny-button'
-import { motion } from "framer-motion";
-import { Settings } from 'lucide-react';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-import { getItem, setItem } from '@/lib/localStorage.helper';
-import { KEY_SETTING, SEPARATE_SETTINGS } from '@/constants';
+const common = ["VCB", "MB", "BIDV", "TCB", "ACB", "ICB", "VBA", "VPB", "TPB", "STB"];
+const favorites = common.map((code) => banks.find((b) => b.code === code)!);
 
-interface IBank {
-    id: number;
-    name: string;
-    code: string;
-    bin: string;
-    shortName: string;
-    logo: string;
-    transferSupported: number;
-    lookupSupported: number;
-    short_name: string;
-    support: number;
-    isTransfer: number;
-    swift_code: string;
-}
-
-export default function AddBankAccount() {
-    const [banks, setBanks] = React.useState<IBank[]>([]);
-    const [loading, setLoading] = React.useState(true);
-
-    const [selectedBank, setSelectedBank] = React.useState<string | undefined>(() => {
-        const setting = getItem<string>(KEY_SETTING);
-        if (setting) {
-            const [code, accountNumber] = setting.split(SEPARATE_SETTINGS);
-            if (!code || !accountNumber) {
-                return undefined;
-            }
-            return setting.split(SEPARATE_SETTINGS)[0];
-        }
-        return undefined;
-    });
-
-    const [accountNumber, setAccountNumber] = React.useState<string>(() => {
-        const setting = getItem<string>(KEY_SETTING);
-        if (setting) {
-            const accountNumber = setting.split(SEPARATE_SETTINGS)[1];
-            return accountNumber !== undefined ? accountNumber : "";
-        }
-        return "";
-    });
-    const [visible, setVisible] = React.useState(false);
-
-    useEffect(() => {
-        fetch("https://api.vietqr.io/v2/banks")
-            .then((res) => res.json())
-            .then((data) => {
-                if (data?.data && Array.isArray(data.data)) {
-                    setBanks(data.data);
-                }
-            })
-            .catch((error) => {
-                console.error("Error fetching banks:", error);
-            })
-            .finally(() => {
-                setLoading(false);
-            });
-    }, []);
-
-    const handleSave = useCallback(() => {
-        if (!selectedBank || !accountNumber) {
-            return;
-        }
-
-        setItem(KEY_SETTING, `${selectedBank}${SEPARATE_SETTINGS}${accountNumber}`);
-        setVisible(false);
-    }, [selectedBank, accountNumber]);
-
-    return (
-        <Dialog open={visible} onOpenChange={setVisible}>
-            <DialogTrigger asChild>
-                <motion.div
-                    className="absolute left-10 top-10"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                >
-                    <Settings
-                        size={32}
-                        color="white"
-                        className="cursor-pointer"
-                    />
-                </motion.div>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
-                <DialogHeader>
-                    <DialogTitle>Cài đặt</DialogTitle>
-                    <DialogDescription>
-                        Cài đặt tài khoản ngân hàng để nhận lì xì nhé 🧧
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="grid gap-4 py-4">
-                    <Select value={selectedBank} onValueChange={setSelectedBank} disabled={loading}>
-                        <SelectTrigger className="w-full">
-                            <SelectValue placeholder={loading ? "Đang tải..." : "Chọn ngân hàng"} />
-                        </SelectTrigger>
-                        <SelectContent className="absolute -bottom-20 max-h-[300px] overflow-y-auto">
-                            <SelectGroup>
-                                {banks.map((bank) => (
-                                    <SelectItem key={bank.id} value={bank.code}>
-                                        <div className="flex items-center space-x-2">
-                                            <Image
-                                                src={bank.logo}
-                                                alt={bank.name}
-                                                width={40}
-                                                height={30}
-                                                className="w-8 h-8 object-contain"
-                                                unoptimized
-                                            />
-                                            <span>{bank.shortName}</span>
-                                        </div>
-                                    </SelectItem>
-                                ))}
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
-                    <input
-                        type="text"
-                        value={accountNumber}
-                        onChange={(e) => setAccountNumber(e.target.value)}
-                        placeholder="Nhập số tài khoản"
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus-visible:border-red-400 focus:ring-1 focus:ring-red-600 focus:border-red-600"
-                    />
-                </div>
-                <DialogFooter>
-                    <ShinyButton onClick={handleSave}>Lưu ngay</ShinyButton>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    )
+export default function AddBankAccount({
+  account,
+  submit,
+  forget,
+  busy,
+  full,
+  inRoom,
+  error,
+}: {
+  account: Account | null;
+  submit: (a: Account) => void;
+  forget: () => void;
+  busy: boolean;
+  full: boolean;
+  inRoom: boolean;
+  error: string;
+}) {
+  const [code, setCode] = useState(account?.code ?? "");
+  const [number, setNumber] = useState(account?.number ?? "");
+  const [dirty, setDirty] = useState(false);
+  const valid = !!code && validAccount(number);
+  const options = (list: typeof banks) =>
+    list.map((b) => (
+      <option key={b.code} value={b.code}>
+        {b.shortName}
+        {b.code.toLowerCase() !== b.shortName.toLowerCase() ? " · " + b.code : ""}
+      </option>
+    ));
+  return (
+    <form
+      className="bank-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid && !busy) submit({ code, number });
+      }}
+    >
+      <label>
+        Ngân hàng
+        <span className="select-wrap">
+          <Landmark size={19} />
+          <select required value={code} disabled={busy} onChange={(e) => setCode(e.target.value)}>
+            <option value="" disabled>
+              Chọn ngân hàng
+            </option>
+            <optgroup label="Thường dùng">{options(favorites)}</optgroup>
+            <optgroup label="Ngân hàng và ví khác">
+              {options(banks.filter((b) => !common.includes(b.code)))}
+            </optgroup>
+          </select>
+          <ChevronDown size={18} />
+        </span>
+      </label>
+      <label>
+        Số tài khoản
+        <input
+          name="accountNumber"
+          autoComplete="off"
+          required
+          type="text"
+          inputMode="numeric"
+          spellCheck={false}
+          placeholder="Nhập số tài khoản"
+          value={number}
+          disabled={busy}
+          onChange={(e) => {
+            setNumber(e.target.value.replace(/\s/g, ""));
+            setDirty(true);
+          }}
+        />
+      </label>
+      {dirty && number && !validAccount(number) && (
+        <p className="error" role="alert">
+          Chỉ dùng chữ không dấu hoặc số, tối đa 19 ký tự.
+        </p>
+      )}
+      <p className="hint">
+        {inRoom
+          ? "Máy này sẽ lưu tài khoản. VietQR nhận thông tin khi bạn xem mã chuyển tiền."
+          : "Khi nhận lì xì, bạn vẫn có thể đổi tài khoản."}
+      </p>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button className="red-button" disabled={!valid || busy}>
+        {busy ? (
+          <>
+            <LoaderCircle className="spin" size={20} /> Đang kiểm tra…
+          </>
+        ) : !inRoom ? (
+          "Lưu tài khoản"
+        ) : full ? (
+          "Xem lại lì xì"
+        ) : (
+          "Giữ lượt và mở bao"
+        )}
+      </button>
+      {account && (
+        <button
+          className="text-action"
+          disabled={busy}
+          type="button"
+          onClick={() => {
+            forget();
+            setCode("");
+            setNumber("");
+          }}
+        >
+          Xóa tài khoản đã lưu
+        </button>
+      )}
+    </form>
+  );
 }

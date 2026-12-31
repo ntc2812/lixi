@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local Pages data and unrelated PHP scripts
+/.wrangler/
+/.dev.vars*
+/api/
