@@ -6,6 +6,8 @@ import {
   ADMIN_KEY_MAX_LENGTH,
   ADMIN_KEY_MIN_LENGTH,
   DEFAULTS,
+  prizeSteps,
+  rangeError,
   ROOM_SETTINGS,
   settingsError,
   type Room,
@@ -20,33 +22,70 @@ function AmountInput({
   label,
   value,
   change,
+  money = true,
 }: {
   label: string;
   value: number;
   change: (n: number) => void;
+  money?: boolean;
 }) {
   return (
-    <label>
+    <label className={value >= 10000000 ? "wide-amount" : undefined}>
       {label}
       <span className="vnd">
         <input
           inputMode="numeric"
+          aria-label={label}
           autoComplete="off"
+          onBlur={(e) => e.target.setCustomValidity("")}
           value={value ? value.toLocaleString("vi-VN") : ""}
-          onChange={(e) => change(Number(e.target.value.replace(/\D/g, "").slice(0, 7)))}
+          onChange={(e) => {
+            const raw = e.target.value;
+            const digits = raw.replace(/[.\s]/g, "");
+            if (!/^\d{0,13}$/.test(digits)) {
+              e.target.setCustomValidity("Chỉ nhập số nguyên dương, tối đa 13 chữ số.");
+              e.target.reportValidity();
+              return;
+            }
+            e.target.setCustomValidity("");
+            change(Number(digits));
+          }}
         />
-        <span>đ</span>
+        {money && <span aria-hidden>đ</span>}
       </span>
     </label>
   );
 }
 
+function PrizePreview({ min, step, count }: { min: number; step: number; count: number }) {
+  const indexes = count <= 3 ? Array.from({ length: count + 1 }, (_, i) => i) : [0, 1, null, count];
+  return (
+    <p className="hint prize-preview" aria-live="polite">
+      <b>{count === 0 ? "Cố định" : (count + 1).toLocaleString("vi-VN") + " mức"}</b>
+      {" · "}
+      {indexes
+        .map((i) => (i === null ? "…" : (min + i * step).toLocaleString("vi-VN")))
+        .join(", ")}{" "}
+      đ
+    </p>
+  );
+}
+
 export default function Setup() {
-  const [settings, setSettings] = useState(DEFAULTS);
+  const [draft, setDraft] = useState(DEFAULTS);
+  const [enteredCount, setEnteredCount] = useState<number | null>(null);
   const [room, setRoom] = useState<Room | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const { min, max, limit } = settings;
+  const { min, max, limit } = draft;
+  const { step, count } = prizeSteps(draft, enteredCount);
+  const settings = { ...draft, step };
+  const fixed = min > 0 && min === max;
+  const issue =
+    rangeError(settings) ||
+    (enteredCount !== null && !fixed && !step
+      ? "Nhập số bước dương sao cho mỗi bước là một số đồng nguyên."
+      : settingsError(settings));
   const [owner, setOwner] = useState<boolean | null>(null);
   useEffect(() => {
     let active = true;
@@ -54,7 +93,7 @@ export default function Setup() {
       .then(({ owner }) => {
         if (!active) return;
         setOwner(owner);
-        setSettings(savedSettings());
+        setDraft(savedSettings());
       })
       .catch((e) => {
         if (active) {
@@ -73,6 +112,10 @@ export default function Setup() {
       const result = await checkOwner(data);
       setRoom(null);
       setOwner(result.owner);
+      if (result.owner) {
+        setDraft(savedSettings());
+        setEnteredCount(null);
+      }
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -80,16 +123,13 @@ export default function Setup() {
     }
   }
   function update(patch: Partial<typeof settings>) {
-    setSettings((prev) => ({ ...prev, ...patch }));
+    if (patch.step !== undefined) setEnteredCount(null);
+    setDraft((prev) => ({ ...prev, ...patch }));
     setError("");
   }
   async function create() {
     if (busy) return;
-    const invalid = settingsError(settings);
-    if (invalid) {
-      setError(invalid);
-      return;
-    }
+    if (issue) return;
     setBusy(true);
     try {
       const result = await newRoom(settings);
@@ -116,7 +156,9 @@ export default function Setup() {
               className="login"
               onSubmit={(e) => {
                 e.preventDefault();
-                void authorize({ key: String(new FormData(e.currentTarget).get("key")).trim() });
+                void authorize({
+                  key: String(new FormData(e.currentTarget).get("key")).trim(),
+                });
               }}
             >
               <LockKeyhole aria-hidden size={27} />
@@ -151,6 +193,12 @@ export default function Setup() {
                   <p className="desc">
                     {room.limit} lượt mở · {formatCurrency(min)}
                     {min !== max && " – " + formatCurrency(max)}
+                    {!fixed && (
+                      <>
+                        <br />
+                        {count.toLocaleString("vi-VN")} bước · {formatCurrency(step)} mỗi bước
+                      </>
+                    )}
                   </p>
                   <ShareRoom id={room.id} />
                   <a className="join" href={roomPath(room.id)}>
@@ -167,9 +215,7 @@ export default function Setup() {
                     create();
                   }}
                 >
-                  <p className="desc">
-                    Mỗi tài khoản nhận một bao ngẫu nhiên trong khoảng bạn chọn.
-                  </p>
+                  <p className="desc">Nhập hai mức bằng nhau để tặng số tiền cố định.</p>
                   <fieldset disabled={busy}>
                     <div className="range">
                       <AmountInput
@@ -179,7 +225,6 @@ export default function Setup() {
                       />
                       <AmountInput label="Tối đa" value={max} change={(max) => update({ max })} />
                     </div>
-                    <p className="hint">Từ 10.000 đến 500.000 đ, mỗi bước 1.000 đ.</p>
                     <div className="presets">
                       {[
                         [10, 50],
@@ -196,6 +241,31 @@ export default function Setup() {
                         </button>
                       ))}
                     </div>
+                    {!fixed && (
+                      <div className="range">
+                        <AmountInput
+                          label="Bước tiền"
+                          value={step}
+                          change={(step) => update({ step })}
+                        />
+                        <AmountInput
+                          label="Số bước"
+                          money={false}
+                          value={count}
+                          change={(value) => {
+                            setEnteredCount(value);
+                            setError("");
+                          }}
+                        />
+                      </div>
+                    )}
+                    {issue ? (
+                      <p className="error prize-preview" role="status">
+                        {issue}
+                      </p>
+                    ) : (
+                      <PrizePreview min={min} step={step} count={count} />
+                    )}
                     <div className="limit">
                       <label htmlFor="slots">
                         <Users size={18} /> Số lượt mở
@@ -214,7 +284,9 @@ export default function Setup() {
                           id="slots"
                           value={limit || ""}
                           onChange={(e) =>
-                            update({ limit: Number(e.target.value.replace(/\D/g, "").slice(0, 5)) })
+                            update({
+                              limit: Number(e.target.value.replace(/\D/g, "").slice(0, 5)),
+                            })
                           }
                         />
                         <button
@@ -228,12 +300,12 @@ export default function Setup() {
                       </div>
                     </div>
                     <p className="hint">Mỗi số tài khoản giữ một lượt, theo thứ tự gửi.</p>
-                    {!settingsError(settings) && (
+                    {!issue && (
                       <div className="budget" aria-live="polite">
                         Tổng tiền nếu mở hết
                         <b>
-                          {formatCurrency(min * limit)}
-                          {min !== max && " – " + formatCurrency(max * limit)}
+                          {formatCurrency(BigInt(min) * BigInt(limit))}
+                          {min !== max && " – " + formatCurrency(BigInt(max) * BigInt(limit))}
                         </b>
                       </div>
                     )}
@@ -243,7 +315,7 @@ export default function Setup() {
                       {error}
                     </p>
                   )}
-                  <button className="red-button" disabled={busy}>
+                  <button className="red-button" disabled={busy || !!issue}>
                     {busy ? (
                       <>
                         <LoaderCircle className="spin" size={20} />

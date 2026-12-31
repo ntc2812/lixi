@@ -12,14 +12,14 @@ npm start
 
 - Mở [trang quản trị](http://127.0.0.1:3000/chungtrongsae/) trên máy đang chạy ứng dụng.
 - Lần đầu, ứng dụng tạo khóa ngẫu nhiên trong tệp `.dev.vars`. Sao chép phần sau dấu `=` của dòng `ROOM_ADMIN_KEY` để đăng nhập. Chỉ dùng khóa này cho môi trường cục bộ.
-- Chọn tiền tối thiểu, tối đa và số lượt. Nhấn **Tạo phòng** rồi lưu liên kết hoặc mã 8 ký tự. Phòng mới không thay đổi các phòng đã tạo. Đăng xuất sau khi dùng máy chung.
+- Chọn tiền tối thiểu, tối đa, bước tiền hoặc số bước và số lượt mở. Nhấn **Tạo phòng** rồi lưu liên kết hoặc mã 8 ký tự. Phòng mới không thay đổi các phòng đã tạo. Đăng xuất sau khi dùng máy chung.
 - Người nhận mở liên kết hoặc vào [trang chủ](http://127.0.0.1:3000/) và nhập mã. Địa chỉ 127.0.0.1 chỉ sử dụng được trên chính máy chạy ứng dụng. Để gửi bạn bè qua Internet, triển khai lên Cloudflare.
 
 ## Đưa lên Cloudflare Pages
 
 Ứng dụng dùng [Pages Functions](https://developers.cloudflare.com/pages/functions/get-started/) và [D1](https://developers.cloudflare.com/pages/functions/bindings/) cùng tên miền để kiểm soát quyền tạo phòng và lượt nhận. GitHub Pages thuần tĩnh sẽ thiếu hai chức năng này.
 
-1. Tạo một D1 database trong tài khoản Cloudflare của bạn. Trong Console của D1, chạy nội dung tệp `migrations/0001_rooms.sql`. Có thể chạy lại, các lệnh đều dùng `IF NOT EXISTS`.
+1. Tạo một D1 database trong tài khoản Cloudflare của bạn. Trong Console của D1, chạy `migrations/0001_rooms.sql` khi tạo mới rồi chạy `migrations/0002_prize_steps.sql` đúng một lần. Với cơ sở dữ liệu cũ đã có `min_k` và `max_k`, chỉ cần chạy tệp thứ hai. Các phòng cũ giữ nguyên số tiền, bước 1.000 đ và các lượt đã nhận. Nếu dùng Wrangler, khai báo binding `DB` của production trong tệp cấu hình riêng và dùng `npx wrangler d1 migrations apply DB --config <tệp-cấu-hình> --remote` thay cho việc chạy SQL thủ công.
 2. Tạo dự án Pages từ kho Git chứa bản sửa. Đặt thư mục gốc là gốc dự án, build command `npm run build`, thư mục kết quả `out`, biến `NODE_VERSION` là `24`. Thư mục `functions/` nằm cùng cấp với `package.json`. Cần triển khai từ Git hoặc Wrangler để đóng gói cả Functions.
 3. Trong **Settings → Bindings**, gắn D1 database ở bước 1 với tên `DB`. Trong **Variables and Secrets**, tạo secret `ROOM_ADMIN_KEY` ngẫu nhiên riêng cho production, từ 8 đến 256 ký tự. Dùng trình quản lý mật khẩu để tạo và lưu khóa. Không để khóa trong Git, đường dẫn, mã trình duyệt hoặc biến `NEXT_PUBLIC_*`.
 4. Chọn ngày tương thích từ 2026-06-01, triển khai lại sau khi đổi binding hoặc secret. Nếu dùng preview, cấu hình D1 và khóa riêng cho preview.
@@ -29,7 +29,8 @@ Không có khóa mặc định công khai. Thiếu khóa hoặc khóa quá ngắ
 
 ## Quy tắc nhận lì xì
 
-- Khoảng tiền từ 10.000 đến 500.000 đ theo bước 1.000 đ. Đặt hai đầu bằng nhau để lì xì số tiền cố định. Mặc định 10.000–50.000 đ, 10 lượt, hỗ trợ tối đa 10.000 lượt mỗi phòng.
+- Hai đầu khoảng tiền là số đồng nguyên dương, tối đa 13 chữ số theo [VietQR Quick Link](https://www.vietqr.io/qr-dong). Đặt hai đầu bằng nhau để tặng số tiền cố định. Mặc định 10.000–50.000 đ, bước 1.000 đ, 10 lượt, hỗ trợ tối đa 10.000 lượt mỗi phòng.
+- Nhập **Bước tiền** hoặc **Số bước**, ô còn lại sẽ tự tính. Ví dụ từ 10.000 đến 50.000 đ, bước 5.000 đ tương ứng với 8 bước và 9 mức tiền có thể nhận, tính cả hai đầu. Khoảng tiền phải chia đều thành các bước nguyên đồng. Các tài khoản khác nhau có thể nhận cùng một mức tiền.
 - Máy chủ giữ lượt khi nhận yêu cầu xác nhận tài khoản trong phòng. Việc lưu sẵn thông tin ở trang chủ hoặc vào xem phòng chưa giữ lượt. Cào thẻ chỉ hiển thị kết quả.
 - D1 kiểm tra trần và ghi nhận trong [cùng một giao dịch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch). Ràng buộc duy nhất theo phòng và số tài khoản. Cùng số tài khoản, kể cả đổi ngân hàng, sẽ xem lại đúng số tiền đã nhận. Khách khác thấy thông báo hết lượt sau tối đa một chu kỳ cập nhật khoảng 4 giây khi có mạng. Máy chủ từ chối ngay nếu hết lượt.
 - Máy chủ kiểm tra định dạng số tài khoản, không xác minh chủ sở hữu. Một người dùng nhiều số tài khoản khác nhau có thể nhận nhiều suất. Chỉ chia sẻ mã phòng với những người được mời.

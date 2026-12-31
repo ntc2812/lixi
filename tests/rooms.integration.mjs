@@ -42,7 +42,7 @@ const claim = (id, accountId) => post("get-lixi", { id, accountId });
 const read = async (id) => (await fetch(api + "room?id=" + id)).json();
 
 test("reject invalid room and account settings", async () => {
-  for (const amount of [[9, 10], [10, 501], [18, 15], [10.5, 20], ["12", 24], [10]]) {
+  for (const amount of [[0, 10], [18, 15], [10.5, 20], ["12", 24], [10]]) {
     assert.equal((await create(amount, 1)).status, 400);
   }
   for (const limit of [0, 1.5, 10001, "3", null])
@@ -53,6 +53,43 @@ test("reject invalid room and account settings", async () => {
   assert.equal((await read(id)).remaining, 1);
   assert.equal((await claim("invalid", "123")).status, 404);
   assert.equal((await claim("a".repeat(24), "123")).status, 404);
+});
+
+test("custom amounts in whole VND, nonzero offset, exact step and fixed prizes", async () => {
+  const make = (patch) =>
+    post("room", { min: 123, max: 1000123, step: 250000, limit: 12, ...patch }, session);
+  for (const bad of [
+    { min: 0 },
+    { min: -1 },
+    { min: 0.5 },
+    { min: 1000124 },
+    { max: 1e13 },
+    { step: 0 },
+    { step: -1 },
+    { step: 0.5 },
+    { step: "1" },
+    { step: null },
+    { step: 3 },
+    { step: 1000001 },
+    { step: undefined },
+    { amount: [10, 50] },
+  ])
+    assert.equal((await make(bad)).status, 400);
+  const room = await make({});
+  assert.equal(room.status, 201);
+  const results = await Promise.all(
+    Array.from({ length: 12 }, (_, i) => claim(room.id, "step" + i)),
+  );
+  for (const entry of results) {
+    assert.equal(entry.status, 200);
+    assert.ok([123, 250123, 500123, 750123, 1000123].includes(entry.money));
+  }
+  assert.equal((await claim(room.id, "extra")).status, 409);
+  assert.equal((await claim(room.id, "step0")).money, results[0].money);
+  for (const amount of [1, 9999999999999]) {
+    const fixed = await make({ min: amount, max: amount, step: 1 });
+    assert.equal((await claim(fixed.id, "fixed")).money, amount);
+  }
 });
 
 test("competing accounts, last slot and replay after capacity", async () => {

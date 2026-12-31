@@ -420,6 +420,7 @@ a:focus-visible {
 .setup-body {
   flex: 1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 26px 16px max(36px, 5vh);
 }
@@ -668,14 +669,17 @@ html {
 }
 .settings {
   width: min(100%, 490px);
+  min-width: 0;
   padding: 28px 36px 32px;
+}
+.settings fieldset {
+  min-inline-size: 0;
 }
 
 .settings h1 {
   font-size: clamp(36px, 5vw, 44px);
 }
 
-.range,
 .presets,
 .limit,
 .limit label,
@@ -684,16 +688,36 @@ html {
   align-items: center;
   gap: 12px;
 }
-.range label {
-  flex: 1;
-  min-width: 0;
+.range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.range:has(.wide-amount) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.prize-preview {
+  margin: 9px 0 14px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.prize-preview b {
+  color: var(--red);
+}
+.settings .budget b,
+.settings .desc {
+  overflow-wrap: anywhere;
+}
+.settings .budget b {
+  font-size: clamp(15px, 4.6vw, 18px);
+  text-wrap: balance;
 }
 .vnd input {
   font-weight: 600;
   padding-right: 26px;
 }
 .presets {
-  margin: 16px 0;
+  margin: 10px 0 14px;
   gap: 8px;
 }
 .presets button {
@@ -785,6 +809,10 @@ html {
   font-weight: 700;
   letter-spacing: -0.04em;
   color: #a00c10;
+}
+.prize-value.long-amount {
+  font-size: clamp(18px, 5.5vw, 28px);
+  white-space: nowrap;
 }
 .qr {
   position: relative;
@@ -991,6 +1019,16 @@ html {
   }
 }
 @media (max-width: 365px) {
+  .range {
+    gap: 8px;
+  }
+  .range .vnd input {
+    padding-inline: 7px 20px;
+    letter-spacing: -0.04em;
+  }
+  .vnd span {
+    right: 7px;
+  }
   .links > * {
     padding: 0 10px;
     font-size: 12px;

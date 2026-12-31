@@ -34,15 +34,17 @@ async function request<T>(path: string, data?: object, signal?: AbortSignal): Pr
 }
 
 export function savedSettings() {
-  const settings = getItem<Settings>(ROOM_SETTINGS);
-  return settings && !settingsError(settings) ? settings : DEFAULTS;
+  const saved = getItem<Settings>(ROOM_SETTINGS);
+  if (!saved) return DEFAULTS;
+  const settings = { ...saved, step: saved.step ?? DEFAULTS.step };
+  return settingsError(settings) ? DEFAULTS : settings;
 }
 
 export const checkOwner = (credentials?: { key: string } | { logout: true }) =>
   request<{ owner: boolean }>("admin", credentials);
 
-export const newRoom = ({ min, max, limit }: Settings) =>
-  request<Room>("room", { amount: [min / 1000, max / 1000], limit });
+export const newRoom = ({ min, max, step, limit }: Settings) =>
+  request<Room>("room", { min, max, step, limit });
 
 export const fetchRoom = (id: string, signal: AbortSignal) =>
   request<Room>("room?id=" + encodeURIComponent(id), undefined, signal);

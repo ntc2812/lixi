@@ -23,7 +23,11 @@ export function Prize({
   const [attempt, retry] = useState(0);
   const [copy, setCopy] = useState("");
   const bank = banks.find((b) => b.code === account.code)!;
-  const amount = <strong className="prize-value">{formatCurrency(claim.money)}</strong>;
+  const amount = (
+    <strong className={claim.money >= 10000000 ? "prize-value long-amount" : "prize-value"}>
+      {formatCurrency(claim.money)}
+    </strong>
+  );
   async function copyAccount() {
     try {
       await navigator.clipboard.writeText(account.number);

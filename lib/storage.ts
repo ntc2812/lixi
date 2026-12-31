@@ -16,11 +16,11 @@ export async function readBody(request: Request) {
   return request.json().catch(() => null);
 }
 
-export async function createRoom(db: D1Database, { min, max, limit }: Settings): Promise<Room> {
+export async function createRoom(db: D1Database, { min, max, step, limit }: Settings): Promise<Room> {
   const id = crypto.randomUUID().replaceAll("-", "").slice(0, 24);
   await db
-    .prepare("INSERT INTO rooms (id,min_k,max_k,capacity) VALUES (?,?,?,?)")
-    .bind(id, min / 1000, max / 1000, limit)
+    .prepare("INSERT INTO rooms (id,min_vnd,max_vnd,step_vnd,capacity) VALUES (?,?,?,?,?)")
+    .bind(id, min, max, step, limit)
     .run();
   return { id, limit, remaining: limit };
 }
@@ -38,7 +38,7 @@ export async function readRoom(db: D1Database, id: string) {
 // Run the capacity check, insertion and read-back in one D1 transaction.
 // Repeated submissions can still retrieve their original claim in a full room.
 const claimSql = `INSERT INTO claims (room_id, account_key, money)
-  SELECT id, ?, (min_k + abs(random() % (max_k - min_k + 1))) * 1000
+  SELECT id, ?, min_vnd + abs(random() % ((max_vnd - min_vnd) / step_vnd + 1)) * step_vnd
   FROM rooms
   WHERE id = ? AND (SELECT COUNT(*) FROM claims WHERE room_id = rooms.id) < capacity
   ON CONFLICT(room_id, account_key) DO NOTHING`;
