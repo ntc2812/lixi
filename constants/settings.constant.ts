@@ -1,6 +1,11 @@
 export const KEY_SETTING = "acc";
 export const SEPARATE_SETTINGS = ";";
 export const ROOM_SETTINGS = "li-xi:settings";
+export const ADMIN_KEY_MIN_LENGTH = 8;
+export const ADMIN_KEY_MAX_LENGTH = 256;
+export const validAdminKey = (key: unknown): key is string =>
+  typeof key === "string" && key.length >= ADMIN_KEY_MIN_LENGTH && key.length <= ADMIN_KEY_MAX_LENGTH;
+
 export const DEFAULTS = { min: 10000, max: 50000, limit: 10 };
 export type Settings = typeof DEFAULTS;
 

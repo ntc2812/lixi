@@ -1,3 +1,4 @@
+import { validAdminKey } from "../constants/settings.constant";
 import type { Context } from "./storage";
 
 const ttl = 8 * 60 * 60;
@@ -17,10 +18,10 @@ function hmac(secret: string) {
 }
 
 export async function authenticate(secret: string, provided: unknown) {
-  if (typeof provided !== "string" || provided.length > 256) return false;
+  if (!validAdminKey(provided)) return false;
   const proof = encoder.encode("lixi:admin:login");
   const signature = await crypto.subtle.sign("HMAC", await hmac(secret), proof);
-  return !!provided && crypto.subtle.verify("HMAC", await hmac(provided), signature, proof);
+  return crypto.subtle.verify("HMAC", await hmac(provided), signature, proof);
 }
 
 export async function sessionCookie(request: Request, secret?: string) {
@@ -40,7 +41,7 @@ export async function sessionCookie(request: Request, secret?: string) {
 
 export async function isOwner({ request, env }: Context) {
   const secret = env.ROOM_ADMIN_KEY;
-  if (!secret || secret.length < 24) return false;
+  if (!validAdminKey(secret)) return false;
   const cookie = request.headers
     .get("cookie")
     ?.match(/(?:^|;\s*)lixi_admin=(\d{10})\.([a-f0-9]{64})(?:;|$)/);

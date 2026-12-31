@@ -21,7 +21,7 @@ npm start
 
 1. Tạo một D1 database trong tài khoản Cloudflare của bạn. Trong Console của D1, chạy nội dung tệp `migrations/0001_rooms.sql`. Có thể chạy lại, các lệnh đều dùng `IF NOT EXISTS`.
 2. Tạo dự án Pages từ kho Git chứa bản sửa. Đặt thư mục gốc là gốc dự án, build command `npm run build`, thư mục kết quả `out`, biến `NODE_VERSION` là `24`. Thư mục `functions/` nằm cùng cấp với `package.json`. Cần triển khai từ Git hoặc Wrangler để đóng gói cả Functions.
-3. Trong **Settings → Bindings**, gắn D1 database ở bước 1 với tên `DB`. Trong **Variables and Secrets**, tạo secret `ROOM_ADMIN_KEY` ngẫu nhiên riêng cho production, từ 24 đến 256 ký tự. Dùng trình quản lý mật khẩu để tạo và lưu khóa. Không để khóa trong Git, đường dẫn, mã trình duyệt hoặc biến `NEXT_PUBLIC_*`.
+3. Trong **Settings → Bindings**, gắn D1 database ở bước 1 với tên `DB`. Trong **Variables and Secrets**, tạo secret `ROOM_ADMIN_KEY` ngẫu nhiên riêng cho production, từ 8 đến 256 ký tự. Dùng trình quản lý mật khẩu để tạo và lưu khóa. Không để khóa trong Git, đường dẫn, mã trình duyệt hoặc biến `NEXT_PUBLIC_*`.
 4. Chọn ngày tương thích từ 2026-06-01, triển khai lại sau khi đổi binding hoặc secret. Nếu dùng preview, cấu hình D1 và khóa riêng cho preview.
 5. Mở `https://<tên-miền>/chungtrongsae/` và đăng nhập bằng khóa production. Tạo một phòng thử có 1 lượt. Mở liên kết ở hai trình duyệt, nhập hai số tài khoản khác nhau để kiểm tra giới hạn. Sau đó thử lại tài khoản đã nhận.
 

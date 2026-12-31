@@ -2,7 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { Minus, Plus, Users, LoaderCircle, LockKeyhole, LogOut } from "lucide-react";
-import { DEFAULTS, ROOM_SETTINGS, settingsError, type Room } from "@/constants/settings.constant";
+import {
+  ADMIN_KEY_MAX_LENGTH,
+  ADMIN_KEY_MIN_LENGTH,
+  DEFAULTS,
+  ROOM_SETTINGS,
+  settingsError,
+  type Room,
+} from "@/constants/settings.constant";
 import { setItem } from "@/lib/localStorage.helper";
 import { newRoom, roomPath, errorText, savedSettings, checkOwner, RoomError } from "@/lib/rooms";
 import { formatCurrency } from "@/lib/price.helper";
@@ -121,7 +128,8 @@ export default function Setup() {
                   name="key"
                   type="password"
                   placeholder="Nhập khóa quản trị"
-                  maxLength={256}
+                  minLength={ADMIN_KEY_MIN_LENGTH}
+                  maxLength={ADMIN_KEY_MAX_LENGTH}
                   autoComplete="current-password"
                   required
                 />
