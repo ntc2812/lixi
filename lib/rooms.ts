@@ -5,7 +5,9 @@ import {
   type Settings,
   type Claim,
   type Room,
+  type RoomList,
 } from "@/constants/settings.constant";
+import type { Schedule } from "./schedule";
 import { getItem } from "./localStorage.helper";
 
 export class RoomError extends Error {
@@ -17,9 +19,14 @@ export class RoomError extends Error {
   }
 }
 
-async function request<T>(path: string, data?: object, signal?: AbortSignal): Promise<T> {
+async function request<T>(
+  path: string,
+  data?: object,
+  signal?: AbortSignal,
+  method?: "PATCH" | "DELETE",
+): Promise<T> {
   const response = await fetch("/api/" + path, {
-    method: data ? "POST" : "GET",
+    method: method ?? (data ? "POST" : "GET"),
     cache: "no-store",
     signal: signal ?? AbortSignal.timeout(12000),
     ...(data && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
@@ -43,8 +50,15 @@ export function savedSettings() {
 export const checkOwner = (credentials?: { key: string } | { logout: true }) =>
   request<{ owner: boolean }>("admin", credentials);
 
-export const newRoom = ({ min, max, step, limit }: Settings) =>
-  request<Room>("room", { min, max, step, limit });
+export const newRoom = ({ min, max, step, limit }: Settings, schedule: Schedule) =>
+  request<Room>("room", { min, max, step, limit, ...schedule });
+
+export const adminRooms = (page: number, signal: AbortSignal) =>
+  request<RoomList>("rooms?page=" + page, undefined, signal);
+export const updateSchedule = (id: string, schedule: Schedule) =>
+  request<Schedule>("rooms", { id, ...schedule }, undefined, "PATCH");
+export const removeRooms = (ids: string[]) =>
+  request<{ deleted: string[] }>("rooms", { ids }, undefined, "DELETE");
 
 export const fetchRoom = (id: string, signal: AbortSignal) =>
   request<Room>("room?id=" + encodeURIComponent(id), undefined, signal);

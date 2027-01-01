@@ -1,4 +1,5 @@
 import { isOwner } from "../../lib/admin";
+import { nowSeconds, scheduleError } from "../../lib/schedule";
 import { DEFAULTS, validRoomId, settingsError } from "../../constants/settings.constant";
 import {
   type Context,
@@ -41,7 +42,8 @@ export const onRequestPost = async ({ request, env }: Context) => {
         limit: body.limit,
       }
     : { min: body.min, max: body.max, step: body.step, limit: body.limit };
-  const message = settingsError(settings);
+  const schedule = { opensAt: body.opensAt ?? null, closesAt: body.closesAt ?? null };
+  const message = settingsError(settings) || scheduleError(schedule, nowSeconds());
   if (message) return reply({ message }, 400);
-  return reply(await createRoom(env.DB, settings), 201);
+  return reply(await createRoom(env.DB, settings, schedule), 201);
 };

@@ -1,3 +1,5 @@
+import type { Schedule } from "../lib/schedule";
+
 export const KEY_SETTING = "acc";
 export const SEPARATE_SETTINGS = ";";
 export const ROOM_SETTINGS = "li-xi:settings";
@@ -11,7 +13,10 @@ export const MAX_VND = 9_999_999_999_999;
 export const DEFAULTS = { min: 10000, max: 50000, step: 1000, limit: 10 };
 export type Settings = typeof DEFAULTS;
 
-export type Room = { id: string; limit: number; remaining: number };
+export const ROOMS_PER_PAGE = 10;
+export type Room = Schedule & { id: string; limit: number; remaining: number; serverTime: number };
+export type AdminRoom = Room & Settings & { createdAt: number };
+export type RoomList = { rooms: AdminRoom[]; hasMore: boolean };
 export type Claim = Room & { money: number; replay: boolean };
 
 export const validRoomId = (id: unknown): id is string =>

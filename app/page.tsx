@@ -12,6 +12,7 @@ import {
   HandCoins,
   ScanLine,
   MailOpen,
+  Clock3,
 } from "lucide-react";
 import { Header } from "@/components/common/Header";
 import { EnvelopeStage } from "@/components/common/EnvelopeStage";
@@ -25,12 +26,16 @@ import { KEY_SETTING, SEPARATE_SETTINGS, type Claim } from "@/constants/settings
 import { getItem, setItem, removeItem } from "@/lib/localStorage.helper";
 import { type Account, readAccount, banks } from "@/lib/recipient";
 import { claimRoom, errorText, RoomError } from "@/lib/rooms";
+import { countdown, displayTime } from "@/lib/schedule";
 
-type Modal = "bank" | "help" | "share" | "prize" | "join" | null;
+type Modal = "bank" | "save" | "help" | "share" | "prize" | "join" | null;
 const LAST_CLAIM = "lixi:last-claim";
 
 function Game({ id }: { id: string }) {
-  const { room, notice, notFound, full, sync, retry } = useRoom(id);
+  const { room, notice, notFound, phase, secondsLeft, sync, retry, missing } = useRoom(id);
+  const waiting = phase === "waiting";
+  const closed = phase === "closed";
+  const replayOnly = closed || phase === "full";
   const [modal, setModal] = useState<Modal>(null);
   const [selected, select] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -65,13 +70,13 @@ function Game({ id }: { id: string }) {
   function showBank() {
     if (!busy) {
       setError("");
-      setModal("bank");
+      setModal(!room || waiting ? "save" : "bank");
     }
   }
   async function submit(a: Account) {
     if (inProgress.current) return;
     const setting = a.code + SEPARATE_SETTINGS + a.number;
-    if (!room) {
+    if (modal === "save") {
       if (!setItem(KEY_SETTING, setting)) {
         setError("Trình duyệt chặn lưu tài khoản. Bạn vẫn có thể nhập khi vào phòng.");
         return;
@@ -81,6 +86,7 @@ function Game({ id }: { id: string }) {
       close();
       return;
     }
+    if (!room) return close();
     inProgress.current = true;
     setError("");
     setBusy(true);
@@ -100,12 +106,19 @@ function Game({ id }: { id: string }) {
       }
       setModal("prize");
     } catch (e) {
-      if (e instanceof RoomError && e.status === 409) {
-        sync({ ...room, remaining: 0 });
+      if (e instanceof RoomError && e.status === 404) {
+        missing();
+        close();
+        return;
+      }
+      if (e instanceof RoomError && (e.status === 403 || e.status === 410 || e.status === 409)) {
+        retry();
         setError(
-          full
+          replayOnly
             ? "Số này chưa giữ lượt. Hãy kiểm tra lại số tài khoản đã dùng."
-            : "Lượt cuối vừa có người nhận.",
+            : e.status === 409
+              ? "Lượt cuối vừa có người nhận."
+              : e.message,
         );
       } else setError(errorText(e));
       setModal("bank");
@@ -121,6 +134,7 @@ function Game({ id }: { id: string }) {
       setModal("join");
       return;
     }
+    if (waiting) return showBank();
     if (!account || !hasPrize) return showBank();
     void submit(account);
   }
@@ -133,11 +147,15 @@ function Game({ id }: { id: string }) {
     ? "Không tìm thấy phòng. Hãy nhập lại mã."
     : !id
       ? "Nhập mã từ người tặng để đón lộc đầu năm"
-      : hasPrize
-        ? "Bạn đã nhận lộc trong phòng này"
-        : full
-          ? "Phòng đã hết lượt mở"
-          : "Chọn một bao lì xì để đón lộc đầu năm";
+      : waiting && room?.opensAt
+        ? "Mở lúc " + displayTime(room.opensAt) + " (giờ Việt Nam)"
+        : closed
+          ? "Phòng đã hết giờ nhận lì xì"
+          : hasPrize
+            ? "Bạn đã nhận lộc trong phòng này"
+            : replayOnly
+              ? "Phòng đã hết lượt mở"
+              : "Chọn một bao lì xì để đón lộc đầu năm";
   return (
     <main className="shell home">
       <Header onAccount={showBank} />
@@ -146,15 +164,18 @@ function Game({ id }: { id: string }) {
           <h1>Lì Xì Túi Mù</h1>
           <p aria-live="polite">{message}</p>
           {id && !notFound && (
-            <div className="counter" role="status">
-              <Gift size={16} />
-              {room
-                ? full
-                  ? hasPrize
-                    ? "Phòng đã hết lượt"
-                    : "Chỉ xem lại được bao đã nhận"
-                  : `Còn ${room.remaining}/${room.limit} lượt mở`
-                : "Đang kiểm tra phòng…"}
+            <div className="counter">
+              {waiting || closed ? <Clock3 size={16} /> : <Gift size={16} />}
+              {waiting && secondsLeft !== null
+                ? "Mở sau " + countdown(secondsLeft)
+                : room
+                  ? replayOnly
+                    ? hasPrize
+                      ? "Bạn có thể xem lại bao đã nhận"
+                      : "Chỉ xem lại được bao đã nhận"
+                    : `Còn ${room.remaining}/${room.limit} lượt mở`
+                  : "Đang kiểm tra phòng…"}
+              {!waiting && secondsLeft !== null && <span>· Đóng sau {countdown(secondsLeft)}</span>}
             </div>
           )}
         </div>
@@ -162,13 +183,15 @@ function Game({ id }: { id: string }) {
           selected={selected}
           open={open}
           opening={opening}
-          disabled={busy || loading}
+          disabled={busy || loading || waiting}
           paused={!!modal}
         />
         <div className="actions">
           <button className="gold-button" disabled={busy || loading} onClick={() => open(selected)}>
             {busy || loading ? (
               <LoaderCircle className="spin" size={22} />
+            ) : waiting ? (
+              <Clock3 size={22} />
             ) : room ? (
               <MailOpen size={22} />
             ) : (
@@ -180,9 +203,13 @@ function Game({ id }: { id: string }) {
                 ? "Đang tải…"
                 : !room
                   ? "Nhập mã phòng"
-                  : hasPrize || full
-                    ? "Xem lại lì xì"
-                    : "Mở lì xì"}
+                  : waiting
+                    ? account
+                      ? "Tài khoản đã lưu"
+                      : "Lưu trước tài khoản"
+                    : hasPrize || replayOnly
+                      ? "Xem lại lì xì"
+                      : "Mở lì xì"}
           </button>
           {notice && !notFound && (
             <button className="connection" onClick={retry}>
@@ -212,13 +239,13 @@ function Game({ id }: { id: string }) {
           <JoinRoom />
         </Sheet>
       )}
-      {modal === "bank" && (
+      {((modal === "bank" && room) || modal === "save") && (
         <Sheet
-          title={full ? "Xem lại lì xì" : "Tài khoản nhận lì xì"}
+          title={replayOnly && modal === "bank" ? "Xem lại lì xì" : "Tài khoản nhận lì xì"}
           description={
-            !room
-              ? "Lưu trước tài khoản trên máy này để vào phòng nhanh hơn."
-              : full
+            !room || modal === "save"
+              ? "Lưu tài khoản trên máy này để nhập nhanh hơn. Thao tác này chưa giữ lượt."
+              : replayOnly
                 ? "Nhập tài khoản đã giữ lượt để xem quà."
                 : recipient
                   ? `Đã lưu ${recipient}. Kiểm tra trước khi giữ lượt.`
@@ -229,8 +256,8 @@ function Game({ id }: { id: string }) {
         >
           <AddBankAccount
             account={account}
-            full={full}
-            inRoom={!!room}
+            full={replayOnly}
+            inRoom={!!room && modal === "bank"}
             submit={submit}
             forget={forget}
             busy={busy}
@@ -274,7 +301,15 @@ function Game({ id }: { id: string }) {
       {modal === "share" && room && (
         <Sheet
           title="Chia sẻ phòng"
-          description={full ? "Phòng này đã hết lượt mở." : `Phòng còn ${room.remaining} lượt mở.`}
+          description={
+            closed
+              ? "Phòng này đã hết giờ."
+              : waiting && room.opensAt
+                ? "Mở lúc " + displayTime(room.opensAt) + " (giờ Việt Nam)"
+                : replayOnly
+                  ? "Phòng này đã hết lượt mở."
+                  : `Phòng còn ${room.remaining} lượt mở.`
+          }
           onClose={close}
         >
           <ShareRoom id={room.id} />

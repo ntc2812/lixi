@@ -97,7 +97,12 @@ test("competing accounts, last slot and replay after capacity", async () => {
   const results = await Promise.all(Array.from({ length: 30 }, (_, i) => claim(id, "000" + i)));
   assert.equal(results.filter((r) => r.status === 200).length, 5);
   assert.equal(results.filter((r) => r.status === 409).length, 25);
-  assert.deepEqual(await read(id), { id, limit: 5, remaining: 0 });
+  const room = await read(id);
+  assert.equal(room.id, id);
+  assert.equal(room.limit, 5);
+  assert.equal(room.remaining, 0);
+  assert.equal(room.opensAt, null);
+  assert.equal(room.closesAt, null);
   const index = results.findIndex((r) => r.status === 200);
   const repeat = await claim(id, "000" + index);
   assert.equal(repeat.money, results[index].money);
@@ -114,4 +119,82 @@ test("identical simultaneous submissions reserve once, independent rooms", async
   assert.equal((await claim(id, "12345678")).remaining, 0);
   const other = await create([500, 500], 1);
   assert.equal((await claim(other.id, "00A123")).money, 500000);
+});
+
+async function manage(method, body, cookie = session, page = 1) {
+  const res = await fetch(api + "rooms?page=" + page, {
+    method,
+    headers: { "Content-Type": "application/json", cookie },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, ...(await res.json()) };
+}
+
+const now = () => Math.floor(Date.now() / 1000);
+const timedRoom = (opensAt, closesAt) =>
+  post("room", { min: 25000, max: 25000, step: 1, limit: 2, opensAt, closesAt }, session);
+
+test("schedule validation, owner-only listing, editing and explicit deletion", async () => {
+  const future = now() + 300;
+  for (const pair of [
+    [future, future],
+    [future, future - 1],
+    [null, now() - 1],
+    [now() - 1, null],
+    ["bad", future],
+    [future + 0.5, null],
+    [null, 1e15],
+  ]) {
+    assert.equal((await timedRoom(...pair)).status, 400);
+  }
+  const first = await timedRoom(future, future + 300);
+  const second = await timedRoom(null, null);
+  const { id } = first;
+  const patch = { id, opensAt: null, closesAt: future };
+  const ids = [id, second.id];
+  assert.equal((await manage("GET", undefined, "")).status, 401);
+  assert.equal((await manage("PATCH", patch, "")).status, 401);
+  assert.equal((await manage("DELETE", { ids }, "")).status, 401);
+  assert.equal((await manage("GET", undefined, session, 0)).status, 400);
+  const list = await manage("GET");
+  assert.equal(list.status, 200);
+  assert.ok(list.rooms.length <= 10);
+  assert.equal(list.rooms.find((r) => r.id === id).opensAt, future);
+  assert.ok(list.rooms.every((r) => r.min && r.createdAt && !r.account_key));
+  assert.equal("min" in (await read(id)), false);
+  assert.equal((await claim(id, "first")).status, 403);
+  assert.equal((await read(id)).remaining, 2);
+  assert.equal((await manage("PATCH", { id, closesAt: null })).status, 400);
+  assert.equal((await manage("PATCH", patch)).status, 200);
+  assert.equal((await claim(id, "first")).money, 25000);
+  assert.equal((await manage("PATCH", { id, opensAt: future, closesAt: null })).status, 200);
+  assert.equal((await claim(id, "first")).replay, true);
+  assert.equal((await claim(id, "second")).status, 403);
+  for (const bad of [[], [id, id], [id, "bad"], [id.slice(0, 8)], Array(11).fill(id)]) {
+    assert.equal((await manage("DELETE", { ids: bad })).status, 400);
+  }
+  assert.equal((await read(id)).remaining, 1);
+  assert.equal((await read(second.id)).remaining, 2);
+  assert.deepEqual((await manage("DELETE", { ids })).deleted.sort(), ids.sort());
+  assert.equal((await claim(id, "first")).status, 404);
+  assert.equal((await fetch(api + "room?id=" + id.slice(0, 8))).status, 404);
+  assert.equal((await fetch(api + "room?id=" + second.id)).status, 404);
+  assert.deepEqual((await manage("DELETE", { ids })).deleted, []);
+});
+
+test("server clock opens and closes the room, replay works until deletion", async () => {
+  const start = now() + 2;
+  const { id } = await timedRoom(start, start + 3);
+  const waitUntil = (time) =>
+    new Promise((resolve) => setTimeout(resolve, Math.max(0, time * 1000 - Date.now() + 160)));
+  assert.equal((await claim(id, "early")).status, 403);
+  await waitUntil(start);
+  assert.equal((await claim(id, "winner")).status, 200);
+  await waitUntil(start + 3);
+  assert.equal((await claim(id, "late")).status, 410);
+  assert.equal((await read(id)).remaining, 1);
+  assert.equal((await claim(id, "winner")).replay, true);
+  assert.equal((await manage("PATCH", { id, opensAt: null, closesAt: null })).status, 200);
+  assert.equal((await claim(id, "late")).status, 200);
+  assert.deepEqual((await manage("DELETE", { ids: [id] })).deleted, [id]);
 });
